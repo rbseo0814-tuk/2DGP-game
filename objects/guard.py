@@ -1,4 +1,5 @@
-from pico2d import load_image
+from pico2d import load_image, load_wav
+from sdl2.sdlmixer import Mix_PlayChannel, Mix_HaltChannel     # 코골이 반복 재생을 멈추려고 채널 직접 사용
 import game_framework
 import game_world
 from objects.effects import MuzzleFlash, SpeechBubble
@@ -83,9 +84,11 @@ class Sleep:
         else:                       # 처음 잠듦
             self.tap_count = 0
             self.guard.frame = 0
+            self.snore_channel = Mix_PlayChannel(-1, self.guard.snore_sound.wav, -1)  # 코골이 반복
 
     def exit(self, e):
-        pass
+        if not space_down(e):       # 연타(자기 전이)가 아니라 진짜 깰 때만 코골이 멈춤
+            Mix_HaltChannel(self.snore_channel)
 
     def do(self):
         self.guard.frame = (self.guard.frame + FRAMES_PER_SECOND * game_framework.frame_time) % FRAMES_PER_ACTION
@@ -128,6 +131,13 @@ class Guard:
         self.since_fire = FIRE_COOLDOWN     # 마지막 사격 후 지난 게임 시간 (첫 발은 바로 쏠 수 있게)
         self.score = 0
 
+        self.gun_sound = load_wav('resource/sound/gunshot.wav')
+        self.gun_sound.set_volume(64)       # 0~128
+        self.challenge_sound = load_wav('resource/sound/challenge.wav')
+        self.challenge_sound.set_volume(64)
+        self.snore_sound = load_wav('resource/sound/snore.wav')
+        self.snore_sound.set_volume(80)
+
         self.AWAKE = Awake(self)
         self.DOZE = Doze(self)
         self.SLEEP = Sleep(self)
@@ -149,6 +159,7 @@ class Guard:
         if self.since_fire < FIRE_COOLDOWN:
             return
         self.since_fire = 0
+        self.gun_sound.play()
         game_world.add_object(MuzzleFlash(self.x + MUZZLE_DX, self.y + MUZZLE_DY), 3)
 
         import modes.play_mode as play_mode     # 서로 import하는 꼬임을 피하려고 함수 안에서 import
@@ -161,7 +172,8 @@ class Guard:
 
     def challenge(self):
         import modes.play_mode as play_mode
-        if play_mode.challenge():           # 대상이 있을 때만 말풍선
+        if play_mode.challenge():           # 대상이 있을 때만 말풍선·소리
+            self.challenge_sound.play()
             game_world.add_object(SpeechBubble('손들어! 화랑!', self.x, self.y + 100), 3)
 
     def update(self):

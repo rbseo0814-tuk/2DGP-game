@@ -1,4 +1,5 @@
 from pico2d import*
+from sdl2.sdlmixer import Mix_HaltChannel
 import game_world
 import game_framework
 from objects.background import Background
@@ -19,11 +20,16 @@ darkness = None
 clock = None
 defeat_reason = None    # 판정 시점(update)까지 미뤄 둔 패배 원인 (예: 오인 사격)
 relief = None           # 근무 종료 때 오는 교대자 (오기 전엔 None)
+bgm = None
 
 def init():
-    global guard, darkness, clock, defeat_reason, relief
+    global guard, darkness, clock, defeat_reason, relief, bgm
     defeat_reason = None
     relief = None
+
+    bgm = load_music('resource/sound/bgm.wav')
+    bgm.set_volume(48)
+    bgm.repeat_play()
 
     background = Background()
     game_world.add_object(background, 0)
@@ -47,7 +53,10 @@ def init():
         game_world.add_object(Tutorial(), 5)
 
 def finish():
-    global guard, darkness, clock
+    global guard, darkness, clock, bgm
+    bgm.stop()
+    bgm = None
+    Mix_HaltChannel(-1)         # 남은 효과음(코골이 등) 모두 멈춤
     game_world.clear()
     guard = None
     darkness = None
