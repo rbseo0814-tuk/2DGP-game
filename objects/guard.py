@@ -38,7 +38,7 @@ class Awake:
 
     def do(self):
         self.guard.frame = (self.guard.frame + FRAMES_PER_SECOND * game_framework.frame_time) % FRAMES_PER_ACTION
-        self.guard.focus = max(0, self.guard.focus + AWAKE_FOCUS_RATE * game_framework.frame_time)
+        self.guard.focus = max(0, self.guard.focus + AWAKE_FOCUS_RATE * self.guard.focus_mul * game_framework.frame_time)
         if self.guard.focus == 0:
             self.guard.state_machine.handle_state_event(('FOCUS_ZERO', 0))
 
@@ -119,8 +119,9 @@ class Wake:
 
 
 class Guard:
-    def __init__(self):
+    def __init__(self, focus_mul=1.0):
         self.image = load_image('resource/image/guard_sheet.png')
+        self.focus_mul = focus_mul      # 깨어 있을 때 집중력 감소 배율 (날짜별, 5일 차 1.3)
         self.x, self.y = 300, 200   # 발 위치 y=120 + 프레임 높이의 절반 80
         self.frame = 0
         self.focus = FOCUS_MAX
