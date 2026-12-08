@@ -32,6 +32,11 @@ class Hud:
         self.font.draw(SCREEN_W - 200, BAR_Y + BAR_H // 2, f'교대까지 {left_min}분', (255, 255, 255))
         self.font.draw(SCREEN_W - 200, BAR_Y - 20, f'점수 {self.guard.score}', (255, 255, 255))
 
+        state = self.guard.state_machine.cur_state
+        if state == self.guard.SLEEP:       # 잠들었을 때 깨우는 방법 안내 (근무자 머리 위)
+            self.font.draw(self.guard.x - 80, self.guard.y + 110,
+                           f'Space 연타! {state.tap_count}/{WAKE_TAP_COUNT}', (255, 220, 60))
+
         # 디버그: 현재 상태 (최종 제출 전 제거)
         state = self.guard.state_machine.cur_state
         text = type(state).__name__.upper()
