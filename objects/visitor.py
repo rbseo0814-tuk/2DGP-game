@@ -1,4 +1,4 @@
-from pico2d import draw_rectangle, get_time
+from pico2d import draw_rectangle
 import game_framework
 import game_world
 from config import SCREEN_W
@@ -49,13 +49,14 @@ class Challenged:
         self.visitor = visitor
 
     def enter(self, e):
-        self.start_time = get_time()
+        self.elapsed = 0            # 수하 받은 뒤 지난 게임 시간(초)
 
     def exit(self, e):
         pass
 
     def do(self):                   # 멈춰 있음
-        if get_time() - self.start_time >= CHALLENGE_STOP:
+        self.elapsed += game_framework.frame_time
+        if self.elapsed >= CHALLENGE_STOP:
             self.visitor.state_machine.handle_state_event(('TIME_OUT', 0))
 
     def draw(self):                 # 아직 정체 공개 전: 회색 실루엣
@@ -72,13 +73,14 @@ class Revealed:
         v = self.visitor
         v.revealed = True
         game_world.add_object(SpeechBubble(KIND_REPLY[v.kind], v.x, v.y + VISITOR_H / 2 + 10), 3)
-        self.start_time = get_time()
+        self.elapsed = 0
 
     def exit(self, e):
         pass
 
     def do(self):                   # 서서 응답
-        if get_time() - self.start_time >= REVEAL_TIME:
+        self.elapsed += game_framework.frame_time
+        if self.elapsed >= REVEAL_TIME:
             self.visitor.state_machine.handle_state_event(('TIME_OUT', 0))
 
     def draw(self):                 # 정체 공개: 종류별 색
@@ -135,13 +137,14 @@ class Down:
         self.visitor = visitor
 
     def enter(self, e):
-        self.start_time = get_time()
+        self.elapsed = 0
 
     def exit(self, e):
         pass
 
     def do(self):
-        if get_time() - self.start_time >= DOWN_DURATION:
+        self.elapsed += game_framework.frame_time
+        if self.elapsed >= DOWN_DURATION:
             game_world.remove_object(self.visitor)
 
     def draw(self):
