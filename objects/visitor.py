@@ -1,4 +1,5 @@
-from pico2d import draw_rectangle
+import math
+from pico2d import load_image
 import game_framework
 import game_world
 from config import SCREEN_W
@@ -8,15 +9,19 @@ from objects.effects import SpeechBubble
 ENEMY_SPEED = 40            # px/s (적군은 날짜별 값을 받음)
 PATROL_SPEED = 50
 OFFICER_SPEED = 60
-VISITOR_W, VISITOR_H = 60, 160     # 임시 사각형 크기 (스프라이트로 교체 예정)
+VISITOR_H = 160             # 프레임 높이
 DOWN_DURATION = 1.0         # 쓰러진 뒤 사라질 때까지(초)
 CHALLENGE_STOP = 1.0        # 수하 받고 멈춰 있는 시간(초)
 REVEAL_TIME = 0.5           # 정체 공개 후 서 있는 시간(초)
 
-KIND_COLOR = {              # 정체 공개 후 임시 색 (스프라이트로 교체 예정)
-    'enemy': (170, 50, 50),
-    'patrol': (60, 140, 60),
-    'officer': (60, 90, 180),
+FRAME_W, FRAME_H = 96, 160
+WALK_FRAMES = 4
+WALK_FPS = 6.0              # 걷기 애니메이션 초당 프레임
+SHEET_ROW = {               # visitor_sheet.png 줄의 아래쪽 y (pico2d는 아래가 0)
+    'enemy': 480,
+    'patrol': 320,
+    'officer': 160,
+    'shadow': 0,            # 정체 공개 전 회색 실루엣
 }
 KIND_REPLY = {              # 수하에 대한 응답
     'enemy': '…',
@@ -37,11 +42,10 @@ class Approach:
 
     def do(self):
         self.visitor.x -= self.visitor.speed * game_framework.frame_time
+        self.visitor.walk()
 
-    def draw(self):
-        v = self.visitor
-        draw_rectangle(v.x - VISITOR_W / 2, v.y - VISITOR_H / 2,
-                       v.x + VISITOR_W / 2, v.y + VISITOR_H / 2, 128, 128, 128, 255, True)
+    def draw(self):                 # 아직 정체 공개 전: 회색 실루엣
+        self.visitor.draw_sprite('shadow')
 
 
 class Challenged:
@@ -50,6 +54,7 @@ class Challenged:
 
     def enter(self, e):
         self.elapsed = 0            # 수하 받은 뒤 지난 게임 시간(초)
+        self.visitor.frame = 0      # 멈춰 섬
 
     def exit(self, e):
         pass
@@ -59,10 +64,8 @@ class Challenged:
         if self.elapsed >= CHALLENGE_STOP:
             self.visitor.state_machine.handle_state_event(('TIME_OUT', 0))
 
-    def draw(self):                 # 아직 정체 공개 전: 회색 실루엣
-        v = self.visitor
-        draw_rectangle(v.x - VISITOR_W / 2, v.y - VISITOR_H / 2,
-                       v.x + VISITOR_W / 2, v.y + VISITOR_H / 2, 128, 128, 128, 255, True)
+    def draw(self):
+        self.visitor.draw_sprite('shadow')
 
 
 class Revealed:
@@ -83,11 +86,8 @@ class Revealed:
         if self.elapsed >= REVEAL_TIME:
             self.visitor.state_machine.handle_state_event(('TIME_OUT', 0))
 
-    def draw(self):                 # 정체 공개: 종류별 색
-        v = self.visitor
-        r, g, b = KIND_COLOR[v.kind]
-        draw_rectangle(v.x - VISITOR_W / 2, v.y - VISITOR_H / 2,
-                       v.x + VISITOR_W / 2, v.y + VISITOR_H / 2, r, g, b, 255, True)
+    def draw(self):                 # 정체 공개: 종류별 모습
+        self.visitor.draw_sprite(self.visitor.kind)
 
 
 class Attack:                       # 적군: 정체 공개 후 계속 접근
@@ -102,12 +102,10 @@ class Attack:                       # 적군: 정체 공개 후 계속 접근
 
     def do(self):
         self.visitor.x -= self.visitor.speed * game_framework.frame_time
+        self.visitor.walk()
 
     def draw(self):
-        v = self.visitor
-        r, g, b = KIND_COLOR[v.kind]
-        draw_rectangle(v.x - VISITOR_W / 2, v.y - VISITOR_H / 2,
-                       v.x + VISITOR_W / 2, v.y + VISITOR_H / 2, r, g, b, 255, True)
+        self.visitor.draw_sprite(self.visitor.kind)
 
 
 class Leave:                        # 아군: 오른쪽으로 복귀, 화면 밖에서 제거
@@ -122,14 +120,12 @@ class Leave:                        # 아군: 오른쪽으로 복귀, 화면 밖
 
     def do(self):
         self.visitor.x += self.visitor.speed * game_framework.frame_time
+        self.visitor.walk()
         if self.visitor.x > SCREEN_W + 50:
             game_world.remove_object(self.visitor)
 
-    def draw(self):
-        v = self.visitor
-        r, g, b = KIND_COLOR[v.kind]
-        draw_rectangle(v.x - VISITOR_W / 2, v.y - VISITOR_H / 2,
-                       v.x + VISITOR_W / 2, v.y + VISITOR_H / 2, r, g, b, 255, True)
+    def draw(self):                 # 오른쪽으로 걸으니 좌우 반전
+        self.visitor.draw_sprite(self.visitor.kind, 'h')
 
 
 class Down:
@@ -138,6 +134,7 @@ class Down:
 
     def enter(self, e):
         self.elapsed = 0
+        self.visitor.frame = 0
 
     def exit(self, e):
         pass
@@ -147,19 +144,20 @@ class Down:
         if self.elapsed >= DOWN_DURATION:
             game_world.remove_object(self.visitor)
 
-    def draw(self):
+    def draw(self):                 # 90도 눕혀서 바닥에 그림 (정체 공개 전이면 실루엣)
         v = self.visitor
-        if v.revealed:                          # 정체 공개 후면 종류별 색을 어둡게
-            r, g, b = (c // 2 for c in KIND_COLOR[v.kind])
-        else:
-            r, g, b = 80, 80, 80
-        bottom = v.y - VISITOR_H / 2            # 바닥에 눕힌 사각형
-        draw_rectangle(v.x - VISITOR_H / 2, bottom,
-                       v.x + VISITOR_H / 2, bottom + VISITOR_W, r, g, b, 255, True)
+        row = SHEET_ROW[v.kind if v.revealed else 'shadow']
+        ground = v.y - VISITOR_H / 2
+        v.image.clip_composite_draw(0, row, FRAME_W, FRAME_H, math.pi / 2, '',
+                                    v.x, ground + 20, FRAME_W, FRAME_H)
 
 
 class Visitor:
+    image = None                    # 모든 접근자가 같이 쓰는 시트 (처음 한 번만 로드)
+
     def __init__(self, darkness, kind, enemy_speed=ENEMY_SPEED):
+        if Visitor.image is None:
+            Visitor.image = load_image('resource/image/visitor_sheet.png')
         self.darkness = darkness
         self.kind = kind            # 'enemy' / 'patrol' / 'officer'
         if kind == 'enemy':
@@ -171,6 +169,7 @@ class Visitor:
         self.challenged = False     # 수하를 받았는지 (순찰조 미수하 감점에 사용)
         self.revealed = False       # 정체가 공개됐는지
         self.x, self.y = SCREEN_W + 30, 200     # 화면 오른쪽 밖에서 시작, 근무자와 같은 바닥
+        self.frame = 0
 
         self.APPROACH = Approach(self)
         self.CHALLENGED = Challenged(self)
@@ -190,6 +189,17 @@ class Visitor:
                 self.DOWN: {},
             }
         )
+
+    def walk(self):                 # 걷기 프레임 넘기기
+        self.frame = (self.frame + WALK_FPS * game_framework.frame_time) % WALK_FRAMES
+
+    def draw_sprite(self, row_kind, flip=''):
+        left = int(self.frame) * FRAME_W
+        if flip:
+            self.image.clip_composite_draw(left, SHEET_ROW[row_kind], FRAME_W, FRAME_H, 0, flip,
+                                           self.x, self.y, FRAME_W, FRAME_H)
+        else:
+            self.image.clip_draw(left, SHEET_ROW[row_kind], FRAME_W, FRAME_H, self.x, self.y)
 
     def hit(self):
         self.state_machine.handle_state_event(('HIT', 0))

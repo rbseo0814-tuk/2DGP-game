@@ -1,4 +1,4 @@
-from pico2d import draw_rectangle
+from pico2d import load_image
 import game_framework
 import game_world
 from config import SCREEN_W
@@ -7,13 +7,19 @@ from objects.effects import SpeechBubble
 RELIEF_SPEED = 200          # px/s
 RELIEF_GAP = 80             # 근무자 오른쪽 이 거리에서 멈춤
 RELIEF_TALK_TIME = 1.0      # 도착 후 말하고 서 있는 시간(초)
-RELIEF_W, RELIEF_H = 60, 160    # 임시 사각형 크기 (스프라이트로 교체 예정)
+RELIEF_H = 160
+FRAME_W, FRAME_H = 96, 160
+PATROL_ROW = 320            # visitor_sheet.png의 순찰조 줄 (교대자도 같은 아군 복장)
+WALK_FRAMES = 4
+WALK_FPS = 8.0
 
 
 class Relief:                   # 근무 종료 때 오는 교대자 (연출용, 판정 없음)
     def __init__(self, guard):
+        self.image = load_image('resource/image/visitor_sheet.png')
         self.guard = guard
         self.x, self.y = SCREEN_W + 30, guard.y
+        self.frame = 0
         self.arrived = False
         self.elapsed = 0        # 도착 후 지난 게임 시간(초)
         self.done = False       # 연출이 끝났는지 → play_mode가 근무 완료 처리
@@ -21,9 +27,11 @@ class Relief:                   # 근무 종료 때 오는 교대자 (연출용,
     def update(self):
         if not self.arrived:
             self.x -= RELIEF_SPEED * game_framework.frame_time
+            self.frame = (self.frame + WALK_FPS * game_framework.frame_time) % WALK_FRAMES
             if self.x <= self.guard.x + RELIEF_GAP:
                 self.x = self.guard.x + RELIEF_GAP
                 self.arrived = True
+                self.frame = 0
                 game_world.add_object(SpeechBubble('근무 교대하겠습니다!', self.x, self.y + RELIEF_H / 2 + 10), 3)
         else:
             self.elapsed += game_framework.frame_time
@@ -31,5 +39,4 @@ class Relief:                   # 근무 종료 때 오는 교대자 (연출용,
                 self.done = True
 
     def draw(self):             # 레이어 2라 다른 접근자처럼 어둠 속이면 가려짐
-        draw_rectangle(self.x - RELIEF_W / 2, self.y - RELIEF_H / 2,
-                       self.x + RELIEF_W / 2, self.y + RELIEF_H / 2, 60, 140, 60, 255, True)
+        self.image.clip_draw(int(self.frame) * FRAME_W, PATROL_ROW, FRAME_W, FRAME_H, self.x, self.y)
