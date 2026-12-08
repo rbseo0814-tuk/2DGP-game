@@ -1,4 +1,4 @@
-from sdl2 import SDL_KEYDOWN, SDL_KEYUP, SDLK_DOWN, SDLK_SPACE, SDLK_f
+from sdl2 import SDL_KEYDOWN, SDL_KEYUP, SDLK_DOWN, SDLK_SPACE, SDLK_f, SDLK_g
 
 
 # 키 입력 이벤트 판정: e = ('INPUT', sdl_event)
@@ -13,6 +13,9 @@ def space_down(e):
 
 def f_down(e):
     return e[0] == 'INPUT' and e[1].type == SDL_KEYDOWN and e[1].key == SDLK_f
+
+def g_down(e):
+    return e[0] == 'INPUT' and e[1].type == SDL_KEYDOWN and e[1].key == SDLK_g
 
 
 # 내부 이벤트 판정: 상태가 직접 만들어 넘기는 이벤트

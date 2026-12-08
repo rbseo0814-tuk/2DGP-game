@@ -39,6 +39,9 @@ class Hud:
         if state == self.guard.SLEEP:       # 잠들었을 때 깨우는 방법 안내 (근무자 머리 위)
             self.font.draw(self.guard.x - 80, self.guard.y + 110,
                            f'Space 연타! {state.tap_count}/{WAKE_TAP_COUNT}', (255, 220, 60))
+        elif self.guard.jammed:             # 기능고장 안내 (근무자 머리 위)
+            text = '처치 중…' if self.guard.clear_left > 0 else '기능고장! G'
+            self.font.draw(self.guard.x - 60, self.guard.y + 110, text, (255, 90, 90))
 
         # 디버그: 현재 상태 (최종 제출 전 제거)
         state = self.guard.state_machine.cur_state

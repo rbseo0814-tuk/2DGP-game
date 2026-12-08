@@ -3,7 +3,8 @@ from sdl2.sdlmixer import Mix_PlayChannel, Mix_HaltChannel     # 코골이 반�
 import game_framework
 import game_world
 from objects.effects import MuzzleFlash, SpeechBubble
-from objects.state_machine import StateMachine, down_down, down_up, focus_zero, time_out, space_down, wake_up, f_down
+import random
+from objects.state_machine import StateMachine, down_down, down_up, focus_zero, time_out, space_down, wake_up, f_down, g_down
 
 FRAMES_PER_ACTION = 4       # 상태마다 프레임 4장
 FRAMES_PER_SECOND = 4.0     # 1초에 넘길 프레임 수
@@ -20,6 +21,8 @@ WAKE_TAP_COUNT = 8          # SLEEP에서 깨는 데 필요한 Space 연타 수
 FIRE_COOLDOWN = 0.5         # 사격 간 최소 간격(초)
 FIRE_POSE_TIME = 0.3        # 사격 자세를 보여 주는 시간(초)
 MUZZLE_DX, MUZZLE_DY = 47, 12   # 근무자 중심 → 총구 끝 거리(px)
+JAM_CHANCE = 0.1            # 사격 시 기능고장(불발) 확률
+JAM_CLEAR_TIME = 1.0        # G로 기능고장 처치하는 시간(초), 그동안 사격 불가
 
 
 class Awake:
@@ -31,6 +34,8 @@ class Awake:
             self.guard.fire()
         elif space_down(e):         # 수하: 자기 전이로 다시 들어옴
             self.guard.challenge()
+        elif g_down(e):             # 기능고장 처치: 자기 전이로 다시 들어옴
+            self.guard.clear_jam()
         else:
             self.guard.frame = 0
 
@@ -130,6 +135,8 @@ class Guard:
         self.frame = 0
         self.focus = FOCUS_MAX
         self.since_fire = FIRE_COOLDOWN     # 마지막 사격 후 지난 게임 시간 (첫 발은 바로 쏠 수 있게)
+        self.jammed = False                 # 기능고장 상태 (G로 처치할 때까지 사격 불가)
+        self.clear_left = 0                 # 처치 남은 시간(초), 0보다 크면 처치 중
         self.score = 0
 
         self.gun_sound = load_wav('resource/sound/gunshot.wav')
@@ -146,7 +153,7 @@ class Guard:
         self.state_machine = StateMachine(
             self.AWAKE,
             {
-                self.AWAKE: {down_down: self.DOZE, focus_zero: self.SLEEP, f_down: self.AWAKE, space_down: self.AWAKE},
+                self.AWAKE: {down_down: self.DOZE, focus_zero: self.SLEEP, f_down: self.AWAKE, space_down: self.AWAKE, g_down: self.AWAKE},
                 self.DOZE: {down_up: self.AWAKE, time_out: self.SLEEP},
                 self.SLEEP: {space_down: self.SLEEP, wake_up: self.WAKE},
                 self.WAKE: {time_out: self.AWAKE},
@@ -157,9 +164,12 @@ class Guard:
         self.state_machine.handle_state_event(('INPUT', event))
 
     def fire(self):
-        if self.since_fire < FIRE_COOLDOWN:
+        if self.since_fire < FIRE_COOLDOWN or self.jammed:
             return
         self.since_fire = 0
+        if random.random() < JAM_CHANCE:    # 불발: 총이 나가지 않고 고장 상태
+            self.jammed = True
+            return
         self.gun_sound.play()
         game_world.add_object(MuzzleFlash(self.x + MUZZLE_DX, self.y + MUZZLE_DY), 3)
 
@@ -167,6 +177,10 @@ class Guard:
         target = play_mode.shoot()
         if target and target.is_enemy():           # 적군(위장 포함) 격퇴만 점수
             self.score += 100
+
+    def clear_jam(self):            # G: 고장일 때만 처치 시작
+        if self.jammed and self.clear_left <= 0:
+            self.clear_left = JAM_CLEAR_TIME
 
     def is_napping(self):           # 졸거나 자는 중인지 (당직사관 발각 판정용)
         return self.state_machine.cur_state in (self.DOZE, self.SLEEP)
@@ -179,6 +193,10 @@ class Guard:
 
     def update(self):
         self.since_fire += game_framework.frame_time
+        if self.clear_left > 0:             # 처치 중 → 끝나면 고장 해제
+            self.clear_left -= game_framework.frame_time
+            if self.clear_left <= 0:
+                self.jammed = False
         self.state_machine.update()
 
     def draw(self):
