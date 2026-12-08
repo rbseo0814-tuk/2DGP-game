@@ -10,6 +10,7 @@ from objects.spawner import Spawner
 from objects.tutorial import Tutorial
 from config import STAGES, POST_X, SCREEN_W
 import modes.result_mode as result_mode
+import modes.pause_mode as pause_mode
 
 day = 1     # 몇 일 차 근무인지 (결과 화면이 다음 날·같은 날로 바꿈)
 guard = None
@@ -61,7 +62,8 @@ def handle_events():
         if event.type == SDL_QUIT:
             game_framework.quit()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE:
-            game_framework.quit()
+            game_framework.push_mode(pause_mode)    # 일시정지 (근무는 멈춘 채 아래에 남음)
+            return
         else:
             guard.handle_event(event)
 
