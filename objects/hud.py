@@ -1,6 +1,7 @@
 from pico2d import load_font, draw_rectangle
 from config import SCREEN_W
 from objects.guard import FOCUS_MAX, WAKE_TAP_COUNT
+from objects.clock import SHIFT_MINUTES
 
 BAR_X, BAR_Y = 20, 650      # 집중력 바 왼쪽 아래
 BAR_W, BAR_H = 300, 20
@@ -27,7 +28,9 @@ class Hud:
 
         self.font.draw(SCREEN_W - 200, BAR_Y + BAR_H + 20, f'{self.day}일 차', (255, 255, 255))
         self.font.draw(SCREEN_W - 100, BAR_Y + BAR_H + 20, self.clock.time_text(), (255, 255, 255))
-        self.font.draw(SCREEN_W - 160, BAR_Y + BAR_H // 2, f'점수 {self.guard.score}', (255, 255, 255))
+        left_min = SHIFT_MINUTES - self.clock.minutes()
+        self.font.draw(SCREEN_W - 200, BAR_Y + BAR_H // 2, f'교대까지 {left_min}분', (255, 255, 255))
+        self.font.draw(SCREEN_W - 200, BAR_Y - 20, f'점수 {self.guard.score}', (255, 255, 255))
 
         # 디버그: 현재 상태 (최종 제출 전 제거)
         state = self.guard.state_machine.cur_state
