@@ -8,6 +8,7 @@ from objects.darkness import Darkness
 from objects.clock import Clock
 from objects.spawner import Spawner
 from objects.tutorial import Tutorial
+from objects.relief import Relief
 from config import STAGES, POST_X, SCREEN_W
 import modes.result_mode as result_mode
 import modes.pause_mode as pause_mode
@@ -17,10 +18,12 @@ guard = None
 darkness = None
 clock = None
 defeat_reason = None    # 판정 시점(update)까지 미뤄 둔 패배 원인 (예: 오인 사격)
+relief = None           # 근무 종료 때 오는 교대자 (오기 전엔 None)
 
 def init():
-    global guard, darkness, clock, defeat_reason
+    global guard, darkness, clock, defeat_reason, relief
     defeat_reason = None
+    relief = None
 
     background = Background()
     game_world.add_object(background, 0)
@@ -96,6 +99,7 @@ def end_shift(text, cleared=False):
     game_framework.change_mode(result_mode)
 
 def update():
+    global relief
     game_world.update()
 
     # 승패 판정: 한 곳에 모아서, 패배를 먼저
@@ -117,7 +121,11 @@ def update():
                     guard.score -= 50       # 순찰조 미수하 감점
                 v.arrive()                  # 복귀(LEAVE)
     if clock.is_over():
-        end_shift('근무 완료', cleared=True)
+        if relief is None:                  # 교대 시간 → 교대자 출발
+            relief = Relief(guard)
+            game_world.add_object(relief, 2)
+        elif relief.done:                   # 교대자 도착·인사 끝 → 근무 완료
+            end_shift('근무 완료', cleared=True)
 
 def render():
     clear_canvas()
