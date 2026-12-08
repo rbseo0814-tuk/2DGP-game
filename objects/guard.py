@@ -1,4 +1,4 @@
-from pico2d import load_image, get_time
+from pico2d import load_image
 import game_framework
 import game_world
 from objects.effects import MuzzleFlash, SpeechBubble
@@ -43,7 +43,7 @@ class Awake:
             self.guard.state_machine.handle_state_event(('FOCUS_ZERO', 0))
 
     def draw(self):
-        since_fire = get_time() - self.guard.last_fire_time
+        since_fire = self.guard.since_fire
         if since_fire < FIRE_POSE_TIME:     # 사격 직후: 맨 위 줄(y=640)을 0.3초 동안 한 번 재생
             fire_frame = int(since_fire / FIRE_POSE_TIME * FRAMES_PER_ACTION)
             self.guard.image.clip_draw(fire_frame * 96, 640, 96, 160, self.guard.x, self.guard.y)
@@ -57,7 +57,7 @@ class Doze:
 
     def enter(self, e):
         self.guard.frame = 0
-        self.start_time = get_time()
+        self.elapsed = 0            # 졸기 시작 후 지난 게임 시간(초)
 
     def exit(self, e):
         pass
@@ -65,7 +65,8 @@ class Doze:
     def do(self):
         self.guard.frame = (self.guard.frame + FRAMES_PER_SECOND * game_framework.frame_time) % FRAMES_PER_ACTION
         self.guard.focus = min(FOCUS_MAX, self.guard.focus + DOZE_FOCUS_RATE * game_framework.frame_time)
-        if get_time() - self.start_time >= DOZE_LIMIT:
+        self.elapsed += game_framework.frame_time
+        if self.elapsed >= DOZE_LIMIT:
             self.guard.state_machine.handle_state_event(('TIME_OUT', 0))
 
     def draw(self):
@@ -102,14 +103,15 @@ class Wake:
 
     def enter(self, e):
         self.guard.frame = 0
-        self.start_time = get_time()
+        self.elapsed = 0
 
     def exit(self, e):
         pass
 
     def do(self):
         self.guard.frame = (self.guard.frame + FRAMES_PER_SECOND * game_framework.frame_time) % FRAMES_PER_ACTION
-        if get_time() - self.start_time >= WAKE_DURATION:
+        self.elapsed += game_framework.frame_time
+        if self.elapsed >= WAKE_DURATION:
             self.guard.state_machine.handle_state_event(('TIME_OUT', 0))
 
     def draw(self):
@@ -122,7 +124,7 @@ class Guard:
         self.x, self.y = 300, 200   # 발 위치 y=120 + 프레임 높이의 절반 80
         self.frame = 0
         self.focus = FOCUS_MAX
-        self.last_fire_time = -FIRE_COOLDOWN    # 첫 발은 바로 쏠 수 있게
+        self.since_fire = FIRE_COOLDOWN     # 마지막 사격 후 지난 게임 시간 (첫 발은 바로 쏠 수 있게)
         self.score = 0
 
         self.AWAKE = Awake(self)
@@ -143,9 +145,9 @@ class Guard:
         self.state_machine.handle_state_event(('INPUT', event))
 
     def fire(self):
-        if get_time() - self.last_fire_time < FIRE_COOLDOWN:
+        if self.since_fire < FIRE_COOLDOWN:
             return
-        self.last_fire_time = get_time()
+        self.since_fire = 0
         game_world.add_object(MuzzleFlash(self.x + MUZZLE_DX, self.y + MUZZLE_DY), 3)
 
         import modes.play_mode as play_mode     # 서로 import하는 꼬임을 피하려고 함수 안에서 import
@@ -162,6 +164,7 @@ class Guard:
             game_world.add_object(SpeechBubble('손들어! 화랑!', self.x, self.y + 100), 3)
 
     def update(self):
+        self.since_fire += game_framework.frame_time
         self.state_machine.update()
 
     def draw(self):
