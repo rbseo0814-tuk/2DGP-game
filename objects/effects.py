@@ -1,4 +1,5 @@
-from pico2d import draw_rectangle, get_time, load_font
+from pico2d import draw_rectangle, load_font
+import game_framework
 import game_world
 
 FLASH_DURATION = 0.1        # 총구 화염 표시 시간(초)
@@ -12,10 +13,11 @@ BUBBLE_PAD = 8              # 글자와 테두리 사이 여백(px)
 class MuzzleFlash:
     def __init__(self, x, y):
         self.x, self.y = x, y
-        self.start_time = get_time()
+        self.elapsed = 0            # 생긴 뒤 지난 게임 시간(초)
 
     def update(self):
-        if get_time() - self.start_time >= FLASH_DURATION:
+        self.elapsed += game_framework.frame_time
+        if self.elapsed >= FLASH_DURATION:
             game_world.remove_object(self)
 
     def draw(self):
@@ -31,10 +33,11 @@ class SpeechBubble:
             SpeechBubble.font = load_font('resource/font/Galmuri11.ttf', BUBBLE_FONT_SIZE)
         self.text = text
         self.x, self.y = x, y   # 말풍선 아래쪽 가운데
-        self.start_time = get_time()
+        self.elapsed = 0
 
     def update(self):
-        if get_time() - self.start_time >= BUBBLE_DURATION:
+        self.elapsed += game_framework.frame_time
+        if self.elapsed >= BUBBLE_DURATION:
             game_world.remove_object(self)
 
     def draw(self):
