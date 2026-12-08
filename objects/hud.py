@@ -1,5 +1,5 @@
 from pico2d import load_font, draw_rectangle
-from config import SCREEN_W
+from config import SCREEN_W, STAGES
 from objects.guard import FOCUS_MAX, WAKE_TAP_COUNT
 from objects.clock import SHIFT_MINUTES
 
@@ -25,6 +25,9 @@ class Hud:
         if fill_w > 0:
             draw_rectangle(BAR_X, BAR_Y, BAR_X + fill_w, BAR_Y + BAR_H, 255, 210, 0, 255, True)
         draw_rectangle(BAR_X, BAR_Y, BAR_X + BAR_W, BAR_Y + BAR_H, 255, 255, 255)
+
+        call_word, answer = STAGES[self.day]['password']      # 오늘의 암구호 (화면 상단 가운데)
+        self.font.draw(SCREEN_W // 2 - 130, BAR_Y + BAR_H + 20, f'암구호 {call_word} / 답어 {answer}', (255, 230, 120))
 
         self.font.draw(SCREEN_W - 200, BAR_Y + BAR_H + 20, f'{self.day}일 차', (255, 255, 255))
         self.font.draw(SCREEN_W - 100, BAR_Y + BAR_H + 20, self.clock.time_text(), (255, 255, 255))

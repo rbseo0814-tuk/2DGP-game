@@ -34,7 +34,7 @@ def init():
     background = Background()
     game_world.add_object(background, 0)
 
-    guard = Guard(STAGES[day]['focus_mul'])
+    guard = Guard(STAGES[day]['focus_mul'], STAGES[day]['password'][0])
     game_world.add_object(guard, 2)
 
     darkness = Darkness(guard)

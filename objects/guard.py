@@ -122,9 +122,10 @@ class Wake:
 
 
 class Guard:
-    def __init__(self, focus_mul=1.0):
+    def __init__(self, focus_mul=1.0, call_word='화랑'):
         self.image = load_image('resource/image/guard_sheet.png')
         self.focus_mul = focus_mul      # 깨어 있을 때 집중력 감소 배율 (날짜별, 5일 차 1.3)
+        self.call_word = call_word      # 오늘의 암구호 문어 (수하할 때 외침)
         self.x, self.y = 300, 200   # 발 위치 y=120 + 프레임 높이의 절반 80
         self.frame = 0
         self.focus = FOCUS_MAX
@@ -174,7 +175,7 @@ class Guard:
         import modes.play_mode as play_mode
         if play_mode.challenge():           # 대상이 있을 때만 말풍선·소리
             self.challenge_sound.play()
-            game_world.add_object(SpeechBubble('손들어! 화랑!', self.x, self.y + 100), 3)
+            game_world.add_object(SpeechBubble(f'손들어! {self.call_word}!', self.x, self.y + 100), 3)
 
     def update(self):
         self.since_fire += game_framework.frame_time

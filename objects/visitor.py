@@ -23,11 +23,6 @@ SHEET_ROW = {               # visitor_sheet.png 줄의 아래쪽 y (pico2d는 �
     'officer': 160,
     'shadow': 0,            # 정체 공개 전 회색 실루엣
 }
-KIND_REPLY = {              # 수하에 대한 응답
-    'enemy': '…',
-    'patrol': '담배! (답어)',
-    'officer': '근무 중 이상 무',
-}
 
 
 class Approach:
@@ -75,7 +70,7 @@ class Revealed:
     def enter(self, e):
         v = self.visitor
         v.revealed = True
-        game_world.add_object(SpeechBubble(KIND_REPLY[v.kind], v.x, v.y + VISITOR_H / 2 + 10), 3)
+        game_world.add_object(SpeechBubble(v.reply_text(), v.x, v.y + VISITOR_H / 2 + 10), 3)
         self.elapsed = 0
 
     def exit(self, e):
@@ -155,11 +150,12 @@ class Down:
 class Visitor:
     image = None                    # 모든 접근자가 같이 쓰는 시트 (처음 한 번만 로드)
 
-    def __init__(self, darkness, kind, enemy_speed=ENEMY_SPEED):
+    def __init__(self, darkness, kind, enemy_speed=ENEMY_SPEED, answer='담배'):
         if Visitor.image is None:
             Visitor.image = load_image('resource/image/visitor_sheet.png')
         self.darkness = darkness
         self.kind = kind            # 'enemy' / 'patrol' / 'officer'
+        self.answer = answer        # 오늘의 답어 (아군만 앎)
         if kind == 'enemy':
             self.speed = enemy_speed
         elif kind == 'patrol':
@@ -189,6 +185,13 @@ class Visitor:
                 self.DOWN: {},
             }
         )
+
+    def reply_text(self):           # 수하에 대한 응답
+        if self.kind == 'enemy':
+            return '…'
+        if self.kind == 'officer':
+            return f'{self.answer}! 당직사관이다'
+        return f'{self.answer}!'
 
     def walk(self):                 # 걷기 프레임 넘기기
         self.frame = (self.frame + WALK_FPS * game_framework.frame_time) % WALK_FRAMES
