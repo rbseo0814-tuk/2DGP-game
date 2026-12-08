@@ -87,7 +87,7 @@ def shoot():
         return None
     target = min(targets, key=lambda v: v.x)
     target.hit()
-    if target.kind != 'enemy':
+    if not target.is_enemy():
         defeat_reason = '패배: 오인 사격'    # 바로 끝내지 않고 update에서 판정
     return target
 
@@ -122,6 +122,9 @@ def update():
                 return
     for v in game_world.world[1]:
         if v.is_target() and v.x <= POST_X:
+            if v.kind == 'spy':
+                end_shift('패배: 위장 적군 침투')
+                return
             if v.kind == 'enemy':
                 end_shift('패배: 적군 도착')
                 return

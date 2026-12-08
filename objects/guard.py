@@ -165,7 +165,7 @@ class Guard:
 
         import modes.play_mode as play_mode     # 서로 import하는 꼬임을 피하려고 함수 안에서 import
         target = play_mode.shoot()
-        if target and target.kind == 'enemy':      # 적군 격퇴만 점수
+        if target and target.is_enemy():           # 적군(위장 포함) 격퇴만 점수
             self.score += 100
 
     def is_napping(self):           # 졸거나 자는 중인지 (당직사관 발각 판정용)

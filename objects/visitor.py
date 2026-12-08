@@ -1,4 +1,5 @@
 import math
+import random
 from pico2d import load_image
 import game_framework
 import game_world
@@ -23,6 +24,7 @@ SHEET_ROW = {               # visitor_sheet.png 줄의 아래쪽 y (pico2d는 �
     'officer': 160,
     'shadow': 0,            # 정체 공개 전 회색 실루엣
 }
+FAKE_ANSWERS = ['담배', '한라', '바람', '은하', '만세', '장미', '구름', '태양']    # 위장 적군이 대는 틀린 답어 후보
 
 
 class Approach:
@@ -82,7 +84,7 @@ class Revealed:
             self.visitor.state_machine.handle_state_event(('TIME_OUT', 0))
 
     def draw(self):                 # 정체 공개: 종류별 모습
-        self.visitor.draw_sprite(self.visitor.kind)
+        self.visitor.draw_sprite(self.visitor.look)
 
 
 class Attack:                       # 적군: 정체 공개 후 계속 접근
@@ -100,7 +102,7 @@ class Attack:                       # 적군: 정체 공개 후 계속 접근
         self.visitor.walk()
 
     def draw(self):
-        self.visitor.draw_sprite(self.visitor.kind)
+        self.visitor.draw_sprite(self.visitor.look)
 
 
 class Leave:                        # 아군: 오른쪽으로 복귀, 화면 밖에서 제거
@@ -120,7 +122,7 @@ class Leave:                        # 아군: 오른쪽으로 복귀, 화면 밖
             game_world.remove_object(self.visitor)
 
     def draw(self):                 # 오른쪽으로 걸으니 좌우 반전
-        self.visitor.draw_sprite(self.visitor.kind, 'h')
+        self.visitor.draw_sprite(self.visitor.look, 'h')
 
 
 class Down:
@@ -141,7 +143,7 @@ class Down:
 
     def draw(self):                 # 90도 눕혀서 바닥에 그림 (정체 공개 전이면 실루엣)
         v = self.visitor
-        row = SHEET_ROW[v.kind if v.revealed else 'shadow']
+        row = SHEET_ROW[v.look if v.revealed else 'shadow']
         ground = v.y - VISITOR_H / 2
         v.image.clip_composite_draw(0, row, FRAME_W, FRAME_H, math.pi / 2, '',
                                     v.x, ground + 20, FRAME_W, FRAME_H)
@@ -154,14 +156,18 @@ class Visitor:
         if Visitor.image is None:
             Visitor.image = load_image('resource/image/visitor_sheet.png')
         self.darkness = darkness
-        self.kind = kind            # 'enemy' / 'patrol' / 'officer'
+        self.kind = kind            # 'enemy' / 'patrol' / 'officer' / 'spy'(위장 적군)
         self.answer = answer        # 오늘의 답어 (아군만 앎)
+        self.look = kind            # 정체 공개 후 보이는 모습 (시트 줄)
         if kind == 'enemy':
             self.speed = enemy_speed
-        elif kind == 'patrol':
-            self.speed = PATROL_SPEED
-        else:
+        elif kind == 'officer':
             self.speed = OFFICER_SPEED
+        else:
+            self.speed = PATROL_SPEED
+        if kind == 'spy':           # 위장 적군: 순찰조와 똑같이 보이고 같은 속도, 답어만 틀림
+            self.look = 'patrol'
+            self.answer = random.choice([w for w in FAKE_ANSWERS if w != answer])
         self.challenged = False     # 수하를 받았는지 (순찰조 미수하 감점에 사용)
         self.revealed = False       # 정체가 공개됐는지
         self.x, self.y = SCREEN_W + 30, 200     # 화면 오른쪽 밖에서 시작, 근무자와 같은 바닥
@@ -173,7 +179,7 @@ class Visitor:
         self.ATTACK = Attack(self)
         self.LEAVE = Leave(self)
         self.DOWN = Down(self)
-        after_reveal = self.ATTACK if kind == 'enemy' else self.LEAVE    # 적군은 공격, 아군은 복귀
+        after_reveal = self.ATTACK if self.is_enemy() else self.LEAVE    # 적군(위장 포함)은 공격, 아군은 복귀
         self.state_machine = StateMachine(
             self.APPROACH,
             {
@@ -185,6 +191,9 @@ class Visitor:
                 self.DOWN: {},
             }
         )
+
+    def is_enemy(self):             # 적군인지 (위장 적군 포함) → 사격 점수·도착 패배 판정
+        return self.kind in ('enemy', 'spy')
 
     def reply_text(self):           # 수하에 대한 응답
         if self.kind == 'enemy':
