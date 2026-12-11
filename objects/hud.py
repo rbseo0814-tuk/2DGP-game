@@ -8,9 +8,8 @@ BAR_W, BAR_H = 300, 20
 
 
 class Hud:
-    def __init__(self, guard, darkness, clock, day):
+    def __init__(self, guard, clock, day):
         self.guard = guard
-        self.darkness = darkness
         self.clock = clock
         self.day = day              # 몇 일 차 근무인지 (근무 중엔 안 바뀜)
         self.font = load_font('resource/font/Galmuri11.ttf', 24)
@@ -42,11 +41,3 @@ class Hud:
         elif self.guard.jammed:             # 기능고장 안내 (근무자 머리 위)
             text = '처치 중…' if self.guard.clear_left > 0 else '기능고장! G'
             self.font.draw(self.guard.x - 60, self.guard.y + 110, text, (255, 90, 90))
-
-        # 디버그: 현재 상태 (최종 제출 전 제거)
-        state = self.guard.state_machine.cur_state
-        text = type(state).__name__.upper()
-        if state == self.guard.SLEEP:
-            text += f' {state.tap_count}/{WAKE_TAP_COUNT}'
-        self.font.draw(BAR_X + BAR_W + 20, BAR_Y + BAR_H // 2, text, (255, 255, 255))
-        self.font.draw(BAR_X, BAR_Y - 20, f'어둠 {int(self.darkness.ratio * 100)}%', (255, 255, 255))
