@@ -10,7 +10,8 @@ from objects.clock import Clock
 from objects.spawner import Spawner
 from objects.tutorial import Tutorial
 from objects.relief import Relief
-from config import STAGES, POST_X, SCREEN_W
+from objects.breach import Breach
+from config import STAGES, POST_X, SCREEN_W, SCREEN_H
 import modes.result_mode as result_mode
 import modes.pause_mode as pause_mode
 
@@ -76,6 +77,8 @@ def handle_events():
         elif event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE:
             game_framework.push_mode(pause_mode)    # 일시정지 (근무는 멈춘 채 아래에 남음)
             return
+        elif event.type == SDL_MOUSEBUTTONDOWN:
+            click(event.x, SCREEN_H - 1 - event.y)  # SDL은 위가 0 → pico2d 좌표로 뒤집기
         else:
             guard.handle_event(event)
 
@@ -99,6 +102,14 @@ def challenge():
     target = min(targets, key=lambda v: v.x)
     target.challenge()
     return target
+
+def click(x, y):
+    # 철조망 침투를 클릭하면 수리반 출동 (+50)
+    for o in game_world.world[2]:
+        if isinstance(o, Breach) and o.is_clickable(x, y):
+            o.repair()
+            guard.score += 50
+            return
 
 def end_shift(text, cleared=False):
     result_mode.result = text

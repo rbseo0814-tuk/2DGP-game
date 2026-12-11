@@ -2,6 +2,9 @@ import random
 import game_framework
 import game_world
 from objects.visitor import Visitor
+from objects.breach import Breach
+
+BREACH_X_MIN, BREACH_X_MAX = 600, 1150     # 철조망 침투 위치 범위
 
 FIRST_SPAWN_DELAY = 3.0     # 시작 후 첫 등장까지(초)
 SPAWN_STOP_TIME = 165.0     # 03:50 이후 새 접근자 없음
@@ -13,10 +16,18 @@ class Spawner:
         self.clock = clock
         self.darkness = darkness
         self.timer = FIRST_SPAWN_DELAY
+        self.breach_timer = stage.get('breach_interval')    # 철조망 침투 간격 (없는 날은 None)
 
     def update(self):
         if self.clock.elapsed >= SPAWN_STOP_TIME:
             return
+
+        if self.breach_timer is not None:
+            self.breach_timer -= game_framework.frame_time
+            if self.breach_timer <= 0:
+                x = random.randint(BREACH_X_MIN, BREACH_X_MAX)
+                game_world.add_object(Breach(self.darkness, x), 2)
+                self.breach_timer = self.stage['breach_interval']
 
         self.timer -= game_framework.frame_time
         if self.timer > 0:
