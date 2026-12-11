@@ -15,6 +15,7 @@ DOZE_FOCUS_RATE = 12
 SLEEP_FOCUS_RATE = 20
 
 DOZE_LIMIT = 5.0            # 이 시간(초) 넘게 졸면 SLEEP
+DOZE_RECOVER_DELAY = 1.0    # 졸기 시작 후 이 시간(초)이 지나야 집중력 회복 (↓ 연타 얍삽이 방지)
 WAKE_DURATION = 0.5         # 화들짝 연출 시간(초)
 WAKE_TAP_COUNT = 8          # SLEEP에서 깨는 데 필요한 Space 연타 수
 
@@ -70,8 +71,9 @@ class Doze:
 
     def do(self):
         self.guard.frame = (self.guard.frame + FRAMES_PER_SECOND * game_framework.frame_time) % FRAMES_PER_ACTION
-        self.guard.focus = min(FOCUS_MAX, self.guard.focus + DOZE_FOCUS_RATE * game_framework.frame_time)
         self.elapsed += game_framework.frame_time
+        if self.elapsed >= DOZE_RECOVER_DELAY:      # 짧게 끊어 졸면 회복 없음
+            self.guard.focus = min(FOCUS_MAX, self.guard.focus + DOZE_FOCUS_RATE * game_framework.frame_time)
         if self.elapsed >= DOZE_LIMIT:
             self.guard.state_machine.handle_state_event(('TIME_OUT', 0))
 
