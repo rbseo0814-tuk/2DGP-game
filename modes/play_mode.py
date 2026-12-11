@@ -1,5 +1,7 @@
 from pico2d import*
 from sdl2.sdlmixer import Mix_HaltChannel
+from sdl2 import SDL_GetKeyboardState, SDL_SCANCODE_DOWN
+from pico2d.pico2d import Event
 import game_world
 import game_framework
 from objects.background import Background
@@ -67,7 +69,11 @@ def pause():
     pass
 
 def resume():
-    pass
+    # 일시정지 중에 ↓를 뗐으면 KEYUP을 못 받았으므로, 아직 졸고 있으면 키 뗌을 대신 넘겨줌
+    if guard.state_machine.cur_state == guard.DOZE and not SDL_GetKeyboardState(None)[SDL_SCANCODE_DOWN]:
+        e = Event(SDL_KEYUP)
+        e.key = SDLK_DOWN
+        guard.handle_event(e)
 
 def handle_events():
     event_list = get_events()
