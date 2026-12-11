@@ -26,8 +26,8 @@ relief = None           # 근무 종료 때 오는 교대자 (오기 전엔 None
 bgm = None
 
 # 디버그 키 (최종 제출 전 제거) — 화면 표시 없이 콘솔 출력만, 켠 상태는 다음 판에도 유지
-DEBUG_SPEED = 4.0
-fast = False            # T: 4배속
+DEBUG_SPEED = 2.0
+fast = False            # T: 2배속
 invincible = False      # I: 무적 (패배 판정 끔, 도착한 적은 제거)
 DAY_KEYS = {SDLK_1: 1, SDLK_2: 2, SDLK_3: 3, SDLK_4: 4, SDLK_5: 5}     # 1~5: 그 날짜로 바로 시작
 
@@ -40,7 +40,7 @@ def handle_debug_key(key):      # 디버그 키면 처리하고 True
         game_framework.change_mode(this_mode)
     elif key == SDLK_t:
         fast = not fast
-        print(f'[디버그] 4배속 {"켬" if fast else "끔"}')
+        print(f'[디버그] 2배속 {"켬" if fast else "끔"}')
     elif key == SDLK_i:
         invincible = not invincible
         print(f'[디버그] 무적 {"켬" if invincible else "끔"}')
@@ -152,7 +152,7 @@ def end_shift(text, cleared=False):
 
 def update():
     global relief, defeat_reason
-    if fast:                                # 디버그 4배속: 이번 프레임 시간만 늘림 (다음 프레임에 다시 계산됨)
+    if fast:                                # 디버그 2배속: 이번 프레임 시간만 늘림 (다음 프레임에 다시 계산됨)
         game_framework.frame_time *= DEBUG_SPEED
     game_world.update()
 
