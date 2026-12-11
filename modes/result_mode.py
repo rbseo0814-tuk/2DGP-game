@@ -1,9 +1,11 @@
+import json
+import os
 from pico2d import *
 import game_framework
 import modes.play_mode as play_mode
 import modes.title_mode as title_mode
 from objects.background import Background
-from config import SCREEN_W, SCREEN_H
+from config import SCREEN_W, SCREEN_H, SAVE_FILE
 
 LAST_DAY = 5    # 마지막 근무 날짜 (클리어하면 전역 엔딩)
 
@@ -22,6 +24,14 @@ def init():
     background = Background()
     shade = load_image('resource/image/dark.png')
     shade.opacify(0.5)
+
+    # 이어하기 저장: 클리어하면 다음 날짜 저장, 전역하면 저장 삭제
+    if is_ending():
+        if os.path.exists(SAVE_FILE):
+            os.remove(SAVE_FILE)
+    elif cleared:
+        with open(SAVE_FILE, 'w', encoding='utf-8') as f:
+            json.dump({'day': day + 1}, f)
 
 def finish():
     global font, background, shade
