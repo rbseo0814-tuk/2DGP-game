@@ -25,29 +25,6 @@ defeat_reason = None    # 판정 시점(update)까지 미뤄 둔 패배 원인 (
 relief = None           # 근무 종료 때 오는 교대자 (오기 전엔 None)
 bgm = None
 
-# 디버그 키 (최종 제출 전 제거) — 화면 표시 없이 콘솔 출력만, 켠 상태는 다음 판에도 유지
-DEBUG_SPEED = 2.0
-fast = False            # T: 2배속
-invincible = False      # I: 무적 (패배 판정 끔, 도착한 적은 제거)
-DAY_KEYS = {SDLK_1: 1, SDLK_2: 2, SDLK_3: 3, SDLK_4: 4, SDLK_5: 5}     # 1~5: 그 날짜로 바로 시작
-
-def handle_debug_key(key):      # 디버그 키면 처리하고 True
-    global day, fast, invincible
-    if key in DAY_KEYS:
-        import modes.play_mode as this_mode     # 자기 모듈을 change_mode에 넘기려고
-        day = DAY_KEYS[key]
-        print(f'[디버그] {day}일 차 시작')
-        game_framework.change_mode(this_mode)
-    elif key == SDLK_t:
-        fast = not fast
-        print(f'[디버그] 2배속 {"켬" if fast else "끔"}')
-    elif key == SDLK_i:
-        invincible = not invincible
-        print(f'[디버그] 무적 {"켬" if invincible else "끔"}')
-    else:
-        return False
-    return True
-
 def init():
     global guard, darkness, clock, defeat_reason, relief, bgm
     defeat_reason = None
@@ -108,9 +85,6 @@ def handle_events():
             return
         elif event.type == SDL_MOUSEBUTTONDOWN:
             click(event.x, SCREEN_H - 1 - event.y)  # SDL은 위가 0 → pico2d 좌표로 뒤집기
-        elif event.type == SDL_KEYDOWN and handle_debug_key(event.key):
-            if event.key in DAY_KEYS:               # 모드가 바뀌었으면 남은 이벤트 무시
-                return
         else:
             guard.handle_event(event)
 
@@ -151,27 +125,20 @@ def end_shift(text, cleared=False):
     game_framework.change_mode(result_mode)
 
 def update():
-    global relief, defeat_reason
-    if fast:                                # 디버그 2배속: 이번 프레임 시간만 늘림 (다음 프레임에 다시 계산됨)
-        game_framework.frame_time *= DEBUG_SPEED
+    global relief
     game_world.update()
 
     # 승패 판정: 한 곳에 모아서, 패배를 먼저
-    if invincible:                          # 디버그 무적: 오인 사격 패배 무시
-        defeat_reason = None
     if defeat_reason:
         end_shift(defeat_reason)
         return
-    if guard.is_napping() and not invincible:
+    if guard.is_napping():
         for v in game_world.world[1]:
             if v.kind == 'officer' and v.state_machine.cur_state != v.DOWN and v.x < SCREEN_W / 2:
                 end_shift('패배: 발각')
                 return
-    for v in list(game_world.world[1]):
+    for v in game_world.world[1]:
         if v.is_target() and v.x <= POST_X:
-            if invincible and v.is_enemy():     # 디버그 무적: 도착한 적은 그냥 제거
-                game_world.remove_object(v)
-                continue
             if v.kind == 'spy':
                 end_shift('패배: 위장 적군 침투')
                 return
